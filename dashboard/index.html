@@ -27,11 +27,22 @@
   .cams figure { margin: 0; background: #fff; border-radius: 10px; padding: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
   .cams img { width: 100%; border-radius: 6px; background: #ccc; min-height: 120px; }
   .cams figcaption { font-weight: bold; margin-top: 6px; }
+  #user { float: right; }
+  #user button { padding: 3px 10px; margin: 0 0 0 6px; }
+  #login { display: none; margin-bottom: 14px; }
+  #login input { padding: 7px; margin: 6px 4px 0 0; width: 150px; }
 </style>
 </head>
 <body>
 <h1>Dashboard điều khiển giao thông</h1>
-<div class="sub"><span id="conn-dot" class="dot"></span><span id="conn">Đang kết nối...</span> · Giờ Việt Nam: <b id="clock">-</b></div>
+<div class="sub"><span id="conn-dot" class="dot"></span><span id="conn">Đang kết nối...</span> · Giờ Việt Nam: <b id="clock">-</b>
+  <span id="user"></span></div>
+<div class="card" id="login">
+  <b>Đăng nhập để điều khiển đèn</b><br>
+  <input id="u" placeholder="Tài khoản">
+  <input id="p" type="password" placeholder="Mật khẩu" onkeydown="if (event.key === 'Enter') dangNhap()">
+  <button onclick="dangNhap()">Đăng nhập</button> <span id="loginmsg" style="color:#C0392B"></span>
+</div>
 <div id="alerts"></div>
 
 <div class="row">
@@ -84,7 +95,7 @@ function hienThi(d) {
   box.innerHTML = d.alerts.map(a =>
     `⚠ Ùn tắc hướng ${TEN[a.pair] || a.pair}: mật độ ${a.density} (${a.cycles} chu kỳ liên tiếp) · từ ${gioVN(a.since)}`).join('<br>');
   document.getElementById('logs').innerHTML = d.logs.map(l =>
-    `<tr class="${l.action}"><td class="time">${gioVN(l.created_at)}</td><td>${l.action}</td><td>${l.details || ''}</td></tr>`).join('');
+    `<tr class="${l.action}"><td class="time">${gioVN(l.created_at)}</td><td>${l.user || 'hệ thống'}</td><td>${l.action}</td><td>${l.details || ''}</td></tr>`).join('');
   document.getElementById('clock').textContent = gioVN(d.server_time);
 }
 
@@ -129,17 +140,57 @@ async function veBieuDo() {
   }
 }
 
+// ---------- Dang nhap (Sprint 5): luu token trong trinh duyet, gui kem moi lenh dieu khien ----------
+let token = null;
+try { token = localStorage.getItem('token'); } catch (e) {}
+const VAI_TRO = {admin: 'Quản trị viên', operator: 'Điều phối viên'};
+function hienNguoiDung(u) {
+  document.getElementById('user').innerHTML = u
+    ? `Xin chào <b>${u.full_name || u.username}</b> (${VAI_TRO[u.role] || u.role})<button onclick="dangXuat()">Đăng xuất</button>`
+    : '';
+  document.getElementById('login').style.display = u ? 'none' : 'block';
+}
+async function dangNhap() {
+  const r = await fetch('/api/auth/login', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({username: document.getElementById('u').value, password: document.getElementById('p').value})});
+  const d = await r.json();
+  if (!r.ok) { document.getElementById('loginmsg').textContent = 'Sai tài khoản hoặc mật khẩu'; return; }
+  token = d.token;
+  try { localStorage.setItem('token', token); } catch (e) {}
+  document.getElementById('loginmsg').textContent = '';
+  document.getElementById('p').value = '';
+  hienNguoiDung(d);
+}
+function dangXuat() {
+  token = null;
+  try { localStorage.removeItem('token'); } catch (e) {}
+  hienNguoiDung(null);
+}
+async function kiemTraPhien() {           // mo lai trang: token con han thi khong phai dang nhap lai
+  if (!token) return hienNguoiDung(null);
+  const r = await fetch('/api/auth/me', {headers: {Authorization: 'Bearer ' + token}});
+  if (r.ok) hienNguoiDung(await r.json()); else dangXuat();
+}
+async function guiLenh(url, body) {       // gui lenh dieu khien kem token
+  const r = await fetch(url, {method: 'POST', body: JSON.stringify(body),
+    headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '')}});
+  if (r.status === 401) { dangXuat(); document.getElementById('msg').textContent = 'Cần đăng nhập để điều khiển'; }
+  return r;
+}
+
 // ---------- Lenh dieu khien ----------
 async function setMode(mode) {
-  await fetch('/api/control/mode', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({mode})});
+  const r = await guiLenh('/api/control/mode', {mode});
+  if (r.ok) document.getElementById('msg').textContent = 'Đã chuyển sang ' + mode;
 }
 async function force(pair) {
-  const r = await fetch('/api/control/force-phase', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({direction_pair: pair})});
+  const r = await guiLenh('/api/control/force-phase', {direction_pair: pair});
+  if (r.status === 401) return;
   const d = await r.json();
   document.getElementById('msg').textContent = r.ok ? 'Đã ép pha ' + (TEN[pair] || pair) : d.detail;
 }
 
-ketNoi();
+ketNoi(); kiemTraPhien();
 veBieuDo(); setInterval(veBieuDo, 10000);
 </script>
 </body>

@@ -1,48 +1,43 @@
-import os
-from contextlib import asynccontextmanager
-from pathlib import Path
+"""Tao san 4 camera (4 huong) khi CSDL con trong."""
+from app.database import SessionLocal
+from app import models
 
-from fastapi import FastAPI
-from fastapi.responses import RedirectResponse
-from fastapi.staticfiles import StaticFiles
-
-from app.database import Base, engine
-from app.api.routes import router
-from app.api.stream import router as stream_router
-from app.api.monitor import router as monitor_router
-from app.seed import seed_cameras, seed_users
-from app.auth import router as auth_router
-from app.vision.worker import manager
-from app.controller import loop as control_loop
-
-Base.metadata.create_all(bind=engine)  # tao 5 bang neu chua co
-seed_cameras()                          # tao san 4 camera neu CSDL trong
-seed_users()                            # tao san tai khoan admin + dieu phoi vien
+DEFAULT_CAMERAS = [
+    ("Cam_Huong_Bac", "North", "data/videos/north.mp4"),
+    ("Cam_Huong_Nam", "South", "data/videos/south.mp4"),
+    ("Cam_Huong_Dong", "East", "data/videos/east.mp4"),
+    ("Cam_Huong_Tay", "West", "data/videos/west.mp4"),
+]
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Khi server bat: chay 4 CameraWorker (doc video + dem xe). Test thi tat de chay nhanh.
-    loop = None
-    if os.getenv("DISABLE_WORKERS") != "1":
-        manager.start_all()
-        loop = control_loop.khoi_dong()  # vong dieu khien den Auto (Sprint 3)
-    yield
-    if loop:
-        loop.stop()
-    manager.stop_all()                  # khi server tat: dung cac worker
+def seed_cameras():
+    """Huong nao chua co camera thi them camera mac dinh cho huong do."""
+    db = SessionLocal()
+    try:
+        for name, direction, url in DEFAULT_CAMERAS:
+            exists = db.query(models.Camera).filter(models.Camera.direction == direction).first()
+            if exists is None:
+                db.add(models.Camera(name=name, direction=direction, stream_url=url))
+        db.commit()
+    finally:
+        db.close()
 
 
-app = FastAPI(title="Phan mem dieu khien giao thong tich hop camera", version="0.4.0", lifespan=lifespan)
-app.include_router(router)
-app.include_router(stream_router)
-app.include_router(monitor_router)
-app.include_router(auth_router)
-
-DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
-app.mount("/dashboard", StaticFiles(directory=DASHBOARD_DIR, html=True), name="dashboard")
+DEFAULT_USERS = [
+    ("admin", "admin123", "Quan tri vien", "admin"),
+    ("dieuphoi", "123456", "Dieu phoi vien", "operator"),
+]
 
 
-@app.get("/")
-def root():
-    return RedirectResponse("/dashboard/")
+def seed_users():
+    """Tao san 2 tai khoan mau neu chua co (mat khau duoc bam, khong luu chu tro)."""
+    from app.auth import bam_mat_khau
+    db = SessionLocal()
+    try:
+        for username, mat_khau, ten, role in DEFAULT_USERS:
+            if db.query(models.User).filter(models.User.username == username).first() is None:
+                db.add(models.User(username=username, password_hash=bam_mat_khau(mat_khau),
+                                   full_name=ten, role=role))
+        db.commit()
+    finally:
+        db.close()
