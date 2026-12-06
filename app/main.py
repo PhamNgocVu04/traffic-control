@@ -12,6 +12,7 @@ from app.api.stream import router as stream_router
 from app.api.monitor import router as monitor_router
 from app.seed import seed_cameras, seed_users
 from app.auth import router as auth_router
+from app.api.report import router as report_router
 from app.vision.worker import manager
 from app.controller import loop as control_loop
 
@@ -38,6 +39,7 @@ app.include_router(router)
 app.include_router(stream_router)
 app.include_router(monitor_router)
 app.include_router(auth_router)
+app.include_router(report_router)
 
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
 app.mount("/dashboard", StaticFiles(directory=DASHBOARD_DIR, html=True), name="dashboard")

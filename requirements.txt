@@ -17,4 +17,4 @@ ultralytics>=8.3
 
 # Bat o Sprint 5 (xuat bao cao)
 # pandas==2.2.3
-# openpyxl==3.1.5
+openpyxl>=3.1

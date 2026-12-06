@@ -28,7 +28,7 @@
   .cams img { width: 100%; border-radius: 6px; background: #ccc; min-height: 120px; }
   .cams figcaption { font-weight: bold; margin-top: 6px; }
   #user { float: right; }
-  #user button { padding: 3px 10px; margin: 0 0 0 6px; }
+  #user button, #user select { padding: 3px 10px; margin: 0 0 0 6px; }
   #login { display: none; margin-bottom: 14px; }
   #login input { padding: 7px; margin: 6px 4px 0 0; width: 150px; }
 </style>
@@ -147,7 +147,7 @@ try { token = localStorage.getItem('token'); } catch (e) {}
 const VAI_TRO = {admin: 'Quản trị viên', operator: 'Điều phối viên'};
 function hienNguoiDung(u) {
   document.getElementById('user').innerHTML = u
-    ? `Xin chào <b>${u.full_name || u.username}</b> (${VAI_TRO[u.role] || u.role})<button onclick="dangXuat()">Đăng xuất</button>`
+    ? `Xin chào <b>${u.full_name || u.username}</b> (${VAI_TRO[u.role] || u.role})<select id="kh"><option value="1">1 giờ</option><option value="24" selected>24 giờ</option><option value="168">7 ngày</option></select><button onclick="xuatExcel()">Xuất báo cáo Excel</button><button onclick="dangXuat()">Đăng xuất</button>`
     : '';
   document.getElementById('login').style.display = u ? 'none' : 'block';
 }
@@ -177,6 +177,17 @@ async function guiLenh(url, body) {       // gui lenh dieu khien kem token
     headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '')}});
   if (r.status === 401) { dangXuat(); document.getElementById('msg').textContent = 'Cần đăng nhập để điều khiển'; }
   return r;
+}
+
+async function xuatExcel() {             // Sprint 5: tai file Excel bao cao luu luong
+  const gio = document.getElementById('kh').value;
+  const r = await fetch('/api/reports/excel?hours=' + gio, {headers: {Authorization: 'Bearer ' + (token || '')}});
+  if (!r.ok) { alert('Không xuất được báo cáo (lỗi ' + r.status + ')'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = 'bao_cao_giao_thong_' + gio + 'h.xlsx';
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 // ---------- Lenh dieu khien ----------
