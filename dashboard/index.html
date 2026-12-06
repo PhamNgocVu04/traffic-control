@@ -83,7 +83,8 @@ function hienThi(d) {
     ? `Còn ${s.remaining_seconds} giây` : (s.mode === 'MANUAL' ? 'Manual: giữ pha' : '-');
   document.getElementById('dens').textContent = s.fallback
     ? 'Không đủ số liệu camera → xanh cố định'
-    : (s.density ? `Mật độ Bắc-Nam ${s.density['North-South']} · Đông-Tây ${s.density['East-West']} → xanh ${s.green_duration}s` : '');
+    : (s.density ? `Mật độ Bắc-Nam ${s.density['North-South']} · Đông-Tây ${s.density['East-West']}`
+        + (s.mode === 'AUTO' ? ` → xanh ${s.green_duration}s` : '') : '');
   for (const dir of ['North', 'East', 'South', 'West']) {
     const c = (d.counts || {})[dir];
     document.getElementById('cnt-' + dir).textContent = c

@@ -144,6 +144,22 @@ class VisionEngine:
         return counts
 
     @staticmethod
+    def ve_den(img, mau: str | None):
+        """Ve cot den 3 bong (do - vang - xanh) o goc phai tren, bong sang theo den cua huong nay."""
+        if mau is None:
+            return img
+        h, w = img.shape[:2]
+        r = max(8, w // 70)                       # ban kinh bong den, theo co khung hinh
+        p = r // 2
+        x0, y0 = w - 2 * r - 2 * p - 10, 10
+        cv2.rectangle(img, (x0, y0), (x0 + 2 * r + 2 * p, y0 + 6 * r + 4 * p), (30, 30, 30), -1)
+        bong = [("RED", (0, 0, 255)), ("YELLOW", (0, 200, 255)), ("GREEN", (0, 210, 0))]
+        for i, (ten, sang) in enumerate(bong):
+            tam = (x0 + r + p, y0 + p + r + i * (2 * r + p))
+            cv2.circle(img, tam, r, sang if ten == mau else (70, 70, 70), -1)
+        return img
+
+    @staticmethod
     def ve_ket_qua(frame, detections: list[dict], roi_polygon, counts: dict | None):
         """Ve vung ROI, khung tung xe va dong chu tong so xe len khung hinh."""
         img = frame.copy()

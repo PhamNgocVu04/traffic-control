@@ -8,6 +8,9 @@ from app import models
 from app.config import DETECT_EVERY_N_FRAMES, SAVE_COUNT_SECONDS, SMOOTH_WINDOW
 from app.database import SessionLocal
 from app.vision.engine import VisionEngine, STREAM_FPS, roi_sang_pixel, tao_detector
+from app.controller.traffic_controller import controller
+
+CAP_HUONG = {"North": "North-South", "South": "North-South", "East": "East-West", "West": "East-West"}
 
 
 class CameraWorker(threading.Thread):
@@ -42,6 +45,8 @@ class CameraWorker(threading.Thread):
                     with self.lock:
                         self.latest_counts = self.lam_muot(self.history)
                 img = self.engine.ve_ket_qua(frame, detections, roi_px, self.latest_counts)
+                den = controller.trang_thai()["lights"].get(CAP_HUONG.get(self.direction))
+                self.engine.ve_den(img, den)      # Sprint 5: hien den cua huong nay len video
                 with self.lock:
                     self.latest_jpeg = self.engine.ma_hoa_jpeg(img)
                 if self.latest_counts and time.monotonic() - last_save >= self.save_seconds:
