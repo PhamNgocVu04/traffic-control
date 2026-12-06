@@ -54,3 +54,15 @@ def test_dieu_phoi_vien_dieu_khien_va_ghi_ten_vao_log(dang_nhap_that):
     assert client.post("/api/control/mode", json={"mode": "AUTO"}, headers=h).status_code == 200
     log = client.get("/api/logs").json()[0]
     assert log["action"] == "SWITCH_AUTO" and log["user"] == "dieuphoi"
+
+def test_chi_admin_duoc_sua_roi_va_them_camera(dang_nhap_that):
+    roi = {"polygon": [[0.1, 0.5], [0.9, 0.5], [0.9, 1.0], [0.1, 1.0]]}
+    op = {"Authorization": "Bearer " + login("dieuphoi", "123456").json()["token"]}
+    ad = {"Authorization": "Bearer " + login("admin", "admin123").json()["token"]}
+    assert client.put("/api/cameras/North/roi", json=roi).status_code == 401
+    assert client.put("/api/cameras/North/roi", json=roi, headers=op).status_code == 403
+    assert client.put("/api/cameras/North/roi", json=roi, headers=ad).status_code == 200
+    log = client.get("/api/logs").json()[0]
+    assert log["action"] == "UPDATE_ROI" and log["user"] == "admin"
+    cam = {"name": "Cam_X", "stream_url": "data/videos/east.mp4", "direction": "East"}
+    assert client.post("/api/cameras", json=cam, headers=op).status_code == 403

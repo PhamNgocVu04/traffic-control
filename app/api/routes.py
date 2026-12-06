@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app import models, schemas
 from app.controller.traffic_controller import controller
-from app.auth import dang_nhap
+from app.auth import dang_nhap, chi_admin
 
 router = APIRouter(prefix="/api")
 
@@ -27,9 +27,11 @@ def list_cameras(db: Session = Depends(get_db)):
 
 
 @router.post("/cameras", response_model=schemas.CameraOut, status_code=201)
-def create_camera(data: schemas.CameraIn, db: Session = Depends(get_db)):
+def create_camera(data: schemas.CameraIn, db: Session = Depends(get_db),
+                  user: models.User = Depends(chi_admin)):
     cam = models.Camera(**data.model_dump())
     db.add(cam); db.commit(); db.refresh(cam)
+    ghi_log(db, "ADD_CAMERA", f"Them camera {cam.name} huong {cam.direction}", user.id)
     return cam
 
 

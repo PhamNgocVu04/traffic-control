@@ -9,6 +9,7 @@ from app.database import get_db
 from app import models
 from app.vision.engine import VisionEngine, STREAM_FPS
 from app.vision.worker import manager
+from app.auth import chi_admin
 
 router = APIRouter(prefix="/api")
 engine = VisionEngine()
@@ -61,7 +62,8 @@ class RoiIn(BaseModel):
 
 
 @router.put("/cameras/{direction}/roi")
-def set_roi(direction: str, data: RoiIn, db: Session = Depends(get_db)):
+def set_roi(direction: str, data: RoiIn, db: Session = Depends(get_db),
+            user: models.User = Depends(chi_admin)):
     """Cau hinh vung ROI (vung lan duong de dem xe) cho 1 camera."""
     cam = db.query(models.Camera).filter(models.Camera.direction == direction).first()
     if cam is None:
@@ -70,6 +72,9 @@ def set_roi(direction: str, data: RoiIn, db: Session = Depends(get_db)):
                                      not all(0 <= x <= 1 and 0 <= y <= 1 for x, y in data.polygon)):
         raise HTTPException(status_code=422, detail="ROI can >= 3 diem, toa do trong khoang 0..1")
     cam.roi_config = {"polygon": data.polygon} if data.polygon else None
+    so_diem = len(data.polygon) if data.polygon else 0
+    db.add(models.SystemLog(user_id=user.id, action_type="UPDATE_ROI",
+                            details=f"Cap nhat ROI camera {direction}: {so_diem} diem"))
     db.commit()
     worker = manager.get(direction)
     if worker is not None:

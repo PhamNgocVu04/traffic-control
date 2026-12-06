@@ -4,6 +4,7 @@ Cach dung (server phai dang chay):   python tools/chon_roi.py North
   - Enter      : luu ROI len server    - C          : xoa het lam lai
   - Esc        : thoat khong luu       - R          : bo ROI (dem ca khung hinh)"""
 import json
+import os
 import sys
 import urllib.request
 
@@ -14,10 +15,24 @@ SERVER = "http://127.0.0.1:8001"
 SHOW_WIDTH = 960  # hien thi to hon de click chinh xac
 
 
+TOKEN = None
+
+
+def xac_thuc(path: str) -> dict:
+    """Sprint 5: sua ROI can quyen admin -> dang nhap 1 lan, gui kem token cho moi lenh."""
+    global TOKEN
+    if path.startswith("/api/auth"):
+        return {}
+    if TOKEN is None:
+        tk = {"username": os.getenv("ROI_USER", "admin"), "password": os.getenv("ROI_PASS", "admin123")}
+        TOKEN = goi_api("POST", "/api/auth/login", tk)["token"]
+    return {"Authorization": "Bearer " + TOKEN}
+
+
 def goi_api(method: str, path: str, data=None):
     body = json.dumps(data).encode() if data is not None else None
     req = urllib.request.Request(SERVER + path, data=body, method=method,
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Content-Type": "application/json", **xac_thuc(path)})
     with urllib.request.urlopen(req, timeout=10) as r:
         return json.loads(r.read())
 
