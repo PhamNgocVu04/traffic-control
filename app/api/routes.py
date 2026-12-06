@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app import models, schemas
 from app.controller.traffic_controller import controller
+from app.auth import dang_nhap
 
 router = APIRouter(prefix="/api")
 
@@ -38,25 +39,28 @@ def get_status():
 
 
 @router.post("/control/mode")
-def set_mode(data: schemas.ModeIn, db: Session = Depends(get_db)):
+def set_mode(data: schemas.ModeIn, db: Session = Depends(get_db),
+             user: models.User = Depends(dang_nhap)):
     controller.chuyen_che_do(data.mode)
-    ghi_log(db, f"SWITCH_{data.mode}", f"Chuyen che do sang {data.mode}", data.user_id)
+    ghi_log(db, f"SWITCH_{data.mode}", f"Chuyen che do sang {data.mode}", user.id)
     return controller.trang_thai(time.monotonic())
 
 
 @router.post("/control/force-phase")
-def force_phase(data: schemas.ForcePhaseIn, db: Session = Depends(get_db)):
+def force_phase(data: schemas.ForcePhaseIn, db: Session = Depends(get_db),
+                user: models.User = Depends(dang_nhap)):
     try:
         steps = controller.ep_pha(data.direction_pair, time.monotonic())
     except PermissionError as e:
         raise HTTPException(status_code=409, detail=str(e))
-    ghi_log(db, "OVERRIDE_GREEN", f"Ep xanh {data.direction_pair}: {steps}", data.user_id)
+    ghi_log(db, "OVERRIDE_GREEN", f"Ep xanh {data.direction_pair}: {steps}", user.id)
     return {"steps": steps, **controller.trang_thai(time.monotonic())}
 
 
 def lay_logs(db: Session, limit: int = 20) -> list[dict]:
     rows = db.query(models.SystemLog).order_by(models.SystemLog.id.desc()).limit(limit).all()
-    return [{"id": r.id, "action": r.action_type, "details": r.details,
+    ten = {u.id: u.username for u in db.query(models.User).all()}   # user_id -> ten dang nhap
+    return [{"id": r.id, "action": r.action_type, "details": r.details, "user": ten.get(r.user_id),
              "created_at": models.iso_utc(r.created_at)} for r in rows]
 
 

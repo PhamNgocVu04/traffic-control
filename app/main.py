@@ -10,12 +10,14 @@ from app.database import Base, engine
 from app.api.routes import router
 from app.api.stream import router as stream_router
 from app.api.monitor import router as monitor_router
-from app.seed import seed_cameras
+from app.seed import seed_cameras, seed_users
+from app.auth import router as auth_router
 from app.vision.worker import manager
 from app.controller import loop as control_loop
 
 Base.metadata.create_all(bind=engine)  # tao 5 bang neu chua co
 seed_cameras()                          # tao san 4 camera neu CSDL trong
+seed_users()                            # tao san tai khoan admin + dieu phoi vien
 
 
 @asynccontextmanager
@@ -35,6 +37,7 @@ app = FastAPI(title="Phan mem dieu khien giao thong tich hop camera", version="0
 app.include_router(router)
 app.include_router(stream_router)
 app.include_router(monitor_router)
+app.include_router(auth_router)
 
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
 app.mount("/dashboard", StaticFiles(directory=DASHBOARD_DIR, html=True), name="dashboard")
