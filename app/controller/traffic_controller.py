@@ -1,5 +1,6 @@
 """TrafficController: che do AUTO/MANUAL, tinh thoi gian xanh va chuyen pha theo thoi gian thuc.
 Ham tick(now) duoc goi deu dan (moi 0.5 giay) boi vong dieu khien chay nen."""
+import math
 import threading
 
 from app.config import GREEN_MIN, GREEN_MAX, YELLOW_TIME, FIXED_GREEN
@@ -104,16 +105,29 @@ class TrafficController:
                 return []
             return self._bat_dau_chuyen(direction_pair, now)
 
+    def dem_nguoc(self, now: float) -> dict:
+        """Sprint 6: so giay con lai cua mau dang sang, cho tung cap huong (hien duoi cot den).
+        - Dang vang: ca 2 cap cung het sau khi het vang (cap do se chuyen xanh).
+        - Dang xanh (AUTO): cap xanh con (het xanh - now); cap do con them YELLOW_TIME giay vang.
+        - MANUAL dang giu pha: khong biet truoc -> None."""
+        with self.lock:
+            active = self.state_machine.pha_hien_tai()
+            if self.yellow_end is not None:
+                con = max(0, math.ceil(self.yellow_end - now))
+                return {p: con for p in PAIRS}
+            if self.green_end is not None and active in PAIRS:
+                xanh = max(0, math.ceil(self.green_end - now))
+                return {p: xanh if p == active else xanh + YELLOW_TIME for p in PAIRS}
+            return {p: None for p in PAIRS}
+
     def trang_thai(self, now: float | None = None) -> dict:
         with self.lock:
-            remaining = None
-            if now is not None:
-                end = self.yellow_end if self.yellow_end is not None else self.green_end
-                if end is not None:
-                    remaining = max(0, round(end - now))
+            countdown = self.dem_nguoc(now) if now is not None else {p: None for p in PAIRS}
+            active = self.state_machine.pha_hien_tai()
             return {"mode": self.mode, "lights": dict(self.state_machine.lights),
-                    "active_pair": self.state_machine.pha_hien_tai(),
-                    "remaining_seconds": remaining, "green_duration": self.green_duration,
+                    "active_pair": active,
+                    "remaining_seconds": countdown.get(active), "countdown": countdown,
+                    "green_duration": self.green_duration,
                     "density": self.last_density, "fallback": self.fallback}
 
 

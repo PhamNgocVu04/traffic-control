@@ -14,6 +14,9 @@
   .card { background: #fff; border-radius: 10px; padding: 16px; min-width: 220px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
   .light { display: inline-block; width: 22px; height: 22px; border-radius: 50%; vertical-align: middle; margin-right: 8px; }
   .GREEN { background: #2A9D8F; } .YELLOW { background: #E9A424; } .RED { background: #C0392B; }
+  .cd { display: inline-block; min-width: 38px; margin-left: 8px; padding: 2px 6px; border-radius: 5px; background: #1D3557;
+        color: #fff; font: bold 18px monospace; text-align: center; vertical-align: middle; }
+  .cd.GREEN { color: #7CFC9A; } .cd.YELLOW { color: #FFD166; } .cd.RED { color: #FF8A80; }
   button { padding: 8px 14px; margin: 4px 4px 0 0; cursor: pointer; }
   #alerts { display: none; background: #C0392B; color: #fff; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; font-weight: bold; }
   .chart { flex: 1; min-width: 420px; }
@@ -77,8 +80,11 @@ const gioNgan = iso => new Date(iso).toLocaleTimeString('vi-VN', {timeZone: 'Asi
 function hienThi(d) {
   const s = d.status;
   document.getElementById('mode').textContent = s.mode;
+  // Sprint 6: so giay con lai cua tung cap huong, hien canh den (giong bang dem nguoc ngoai duong)
+  const cd = s.countdown || {};
   document.getElementById('lights').innerHTML = Object.entries(s.lights)
-    .map(([k, v]) => `<p><span class="light ${v}"></span>${TEN[k] || k}: ${v}</p>`).join('');
+    .map(([k, v]) => `<p><span class="light ${v}"></span>${TEN[k] || k}: ${v}`
+      + (cd[k] != null ? `<span class="cd ${v}">${String(cd[k]).padStart(2, '0')}</span>` : '') + '</p>').join('');
   document.getElementById('timer').textContent = s.remaining_seconds !== null
     ? `Còn ${s.remaining_seconds} giây` : (s.mode === 'MANUAL' ? 'Manual: giữ pha' : '-');
   document.getElementById('dens').textContent = s.fallback
@@ -89,6 +95,7 @@ function hienThi(d) {
     const c = (d.counts || {})[dir];
     document.getElementById('cnt-' + dir).textContent = c
       ? `${c.total} xe (ô tô ${c.car}, xe máy ${c.motorbike}, buýt ${c.bus}, tải ${c.truck}) · mật độ ${c.density}`
+        + (c.speed != null ? ` · vận tốc TB ${c.speed} km/h` : '')
       : 'chưa có số liệu';
   }
   const box = document.getElementById('alerts');

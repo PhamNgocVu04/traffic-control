@@ -28,3 +28,9 @@ CONTROL_TICK = 0.5          # giay; vong dieu khien kiem tra den bao lau 1 lan
 CONGESTION_DENSITY = 20.0   # mat do quy doi (PCU) cua 1 cap huong tu muc nay tro len = un tac
 CONGESTION_CYCLES = 2       # vuot nguong lien tiep 2 chu ky den moi canh bao (tranh bao nham)
 WS_PUSH_SECONDS = 1.0       # WebSocket day du lieu len dashboard moi 1 giay
+
+# Sprint 6: do van toc (xem app/vision/speed.py)
+SPEED_WINDOW = 1.5          # giay (thoi gian video): tinh van toc tren cac vi tri trong 1.5 giay gan nhat
+SPEED_MIN_SPAN = 0.6        # can theo duoc xe it nhat 0.6 giay moi bao van toc (tranh so nhay)
+SPEED_MAX_KMH = 200         # lon hon muc nay coi nhu ghep nham xe -> bo qua
+SPEED_STOP_KMH = 5          # duoi muc nay coi nhu xe dung yen (rung khung xe gay ra vai km/h)

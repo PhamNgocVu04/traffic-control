@@ -134,29 +134,52 @@ class VisionEngine:
     def dem_xe(detections: list[dict], roi_polygon=None) -> dict:
         """Dem xe co diem giua canh duoi box (vi tri banh xe tren mat duong) nam trong ROI."""
         counts = {c: 0 for c in VEHICLE_CLASSES}
+        trong_roi = []
         for d in detections:
             x1, y1, x2, y2 = d["box"]
             point = ((x1 + x2) / 2, y2)
             if roi_polygon is None or cv2.pointPolygonTest(roi_polygon, point, False) >= 0:
                 counts[d["cls"]] += 1
+                trong_roi.append(d)
         counts["total"] = sum(counts[c] for c in VEHICLE_CLASSES)
         counts["density"] = round(sum(counts[c] * PCU[c] for c in VEHICLE_CLASSES), 1)
+        # Sprint 6: van toc trung binh (km/h) cac xe trong ROI da do duoc van toc (ke ca xe dung yen)
+        speeds = [d["speed"] for d in trong_roi if d.get("speed") is not None]
+        counts["speed"] = round(sum(speeds) / len(speeds)) if speeds else None
         return counts
 
     @staticmethod
-    def ve_den(img, mau: str | None):
-        """Ve cot den 3 bong (do - vang - xanh) o goc phai tren, bong sang theo den cua huong nay."""
+    def lay_fps(stream_url: str, mac_dinh: float = 25.0) -> float:
+        """FPS goc cua video: de doi so khung hinh -> giay (do van toc theo thoi gian that cua video)."""
+        cap = cv2.VideoCapture(stream_url)
+        fps = cap.get(cv2.CAP_PROP_FPS) if cap.isOpened() else 0
+        cap.release()
+        return fps if 1 <= fps <= 240 else mac_dinh
+
+    @staticmethod
+    def ve_den(img, mau: str | None, giay: int | None = None):
+        """Ve cot den 3 bong (do - vang - xanh) o goc phai tren, bong sang theo den cua huong nay.
+        Sprint 6: ben duoi cot den hien so giay con lai cua mau dang sang."""
         if mau is None:
             return img
         h, w = img.shape[:2]
         r = max(8, w // 70)                       # ban kinh bong den, theo co khung hinh
         p = r // 2
         x0, y0 = w - 2 * r - 2 * p - 10, 10
-        cv2.rectangle(img, (x0, y0), (x0 + 2 * r + 2 * p, y0 + 6 * r + 4 * p), (30, 30, 30), -1)
+        x1, y1 = x0 + 2 * r + 2 * p, y0 + 6 * r + 4 * p
+        cv2.rectangle(img, (x0, y0), (x1, y1), (30, 30, 30), -1)
         bong = [("RED", (0, 0, 255)), ("YELLOW", (0, 200, 255)), ("GREEN", (0, 210, 0))]
         for i, (ten, sang) in enumerate(bong):
             tam = (x0 + r + p, y0 + p + r + i * (2 * r + p))
             cv2.circle(img, tam, r, sang if ten == mau else (70, 70, 70), -1)
+        if giay is not None:
+            chu, scale, net = f"{giay:02d}", r / 14, max(1, r // 6)
+            (tw, th), _ = cv2.getTextSize(chu, cv2.FONT_HERSHEY_SIMPLEX, scale, net)
+            bw = max(tw + 2 * p, x1 - x0)
+            bx = x1 - bw                          # can phai, rong it nhat bang cot den
+            cv2.rectangle(img, (bx, y1 + 3), (x1, y1 + th + 2 * p + 3), (30, 30, 30), -1)
+            cv2.putText(img, chu, (bx + (bw - tw) // 2, y1 + th + p + 3), cv2.FONT_HERSHEY_SIMPLEX,
+                        scale, dict(bong)[mau], net, cv2.LINE_AA)
         return img
 
     @staticmethod
@@ -171,9 +194,13 @@ class VisionEngine:
                 continue  # xe ngoai ROI: khong dem nen cung khong ve
             color = COLORS[d["cls"]]
             cv2.rectangle(img, (x1, y1), (x2, y2), color, 2)
-            cv2.putText(img, d["cls"], (x1, max(y1 - 4, 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1)
+            nhan = d["cls"] if d.get("speed") is None else f"{d['cls']} {d['speed']}km/h"
+            cv2.putText(img, nhan, (x1, max(y1 - 4, 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1)
         if counts is not None:
-            cv2.rectangle(img, (0, 0), (230, 26), (0, 0, 0), -1)
-            cv2.putText(img, f"Xe: {counts['total']}  Mat do: {counts['density']}", (6, 18),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+            chu = f"Xe: {counts['total']}  Mat do: {counts['density']}"
+            if counts.get("speed") is not None:
+                chu += f"  V TB: {counts['speed']} km/h"
+            (tw, _), _ = cv2.getTextSize(chu, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+            cv2.rectangle(img, (0, 0), (tw + 12, 26), (0, 0, 0), -1)
+            cv2.putText(img, chu, (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
         return img
